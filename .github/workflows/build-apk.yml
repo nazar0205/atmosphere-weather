@@ -17,34 +17,38 @@ jobs:
 
       - name: Prepare project
         run: |
-          mkdir -p extracted
+          mkdir -p extracted/package extracted/project
 
-          if [ -f "Atmosphere-Weather-GitHub-Phone-Upload-fixed.zip" ]; then
-            unzip -q Atmosphere-Weather-GitHub-Phone-Upload-fixed.zip -d extracted/package
-            unzip -q extracted/package/Atmosphere-Weather-v5.1-fixed.zip -d extracted/project
-            PROJECT_DIR="extracted/project/WeatherApp"
+          OUTER_ZIP="Atmosphere-Weather-GitHub-Phone-Upload-fixed.zip"
 
-          elif [ -f "Atmosphere-Weather-GitHub-Phone-Upload.zip" ]; then
-            unzip -q Atmosphere-Weather-GitHub-Phone-Upload.zip -d extracted/package
-            unzip -q extracted/package/Atmosphere-Weather-v5.1.zip -d extracted/project
-            PROJECT_DIR="extracted/project/WeatherApp"
-
-          elif [ -f "Atmosphere-Weather-v5.1.zip" ]; then
-            unzip -q Atmosphere-Weather-v5.1.zip -d extracted/project
-            PROJECT_DIR="extracted/project/WeatherApp"
-
-          else
-            echo "ERROR: Project ZIP not found"
+          if [ ! -f "$OUTER_ZIP" ]; then
+            echo "ERROR: Outer project ZIP not found"
             ls -lah
             exit 1
           fi
 
-          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
-            echo "ERROR: Gradle project not found at $PROJECT_DIR"
-            find extracted -maxdepth 5 -name settings.gradle.kts
+          unzip -q "$OUTER_ZIP" -d extracted/package
+
+          INNER_ZIP="$(find extracted/package -type f -iname '*.zip' -print -quit)"
+
+          if [ -n "$INNER_ZIP" ]; then
+            echo "Found inner archive: $INNER_ZIP"
+            unzip -q "$INNER_ZIP" -d extracted/project
+            SEARCH_DIR="extracted/project"
+          else
+            SEARCH_DIR="extracted/package"
+          fi
+
+          SETTINGS_FILE="$(find "$SEARCH_DIR" -type f -name 'settings.gradle.kts' -print -quit)"
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            find extracted -maxdepth 6 -type f | head -200
             exit 1
           fi
 
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+          echo "Gradle project found: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
