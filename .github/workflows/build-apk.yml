@@ -19,15 +19,22 @@ jobs:
         run: |
           mkdir -p extracted/package extracted/project
 
-          OUTER_ZIP="Atmosphere-Weather-GitHub-Phone-Upload-fixed.zip"
+          echo "Searching for project archive..."
 
-          if [ ! -f "$OUTER_ZIP" ]; then
-            echo "ERROR: Outer project ZIP not found"
+          OUTER_ZIP="$(find . -maxdepth 1 -type f -name 'Atmosphere-Weather-*.zip' -print -quit)"
+
+          if [ -z "$OUTER_ZIP" ]; then
+            echo "ERROR: Atmosphere Weather ZIP not found"
+            echo "Repository files:"
             ls -lah
             exit 1
           fi
 
+          echo "Using archive: $OUTER_ZIP"
+
           unzip -q "$OUTER_ZIP" -d extracted/package
+
+          echo "Checking for nested ZIP..."
 
           INNER_ZIP="$(find extracted/package -type f -iname '*.zip' -print -quit)"
 
@@ -36,18 +43,23 @@ jobs:
             unzip -q "$INNER_ZIP" -d extracted/project
             SEARCH_DIR="extracted/project"
           else
+            echo "No nested ZIP found"
             SEARCH_DIR="extracted/package"
           fi
 
-          SETTINGS_FILE="$(find "$SEARCH_DIR" -type f -name 'settings.gradle.kts' -print -quit)"
+          echo "Searching for Gradle project..."
+
+          SETTINGS_FILE="$(find "$SEARCH_DIR" -type f \( -name 'settings.gradle.kts' -o -name 'settings.gradle' \) -print -quit)"
 
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle.kts not found"
+            echo "ERROR: Gradle settings file not found"
+            echo "Extracted files:"
             find extracted -maxdepth 6 -type f | head -200
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+
           echo "Gradle project found: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -69,9 +81,36 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Check project configuration
+        run: |
+          echo "Project directory: $PROJECT_DIR"
+          echo "Checking app module..."
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] && [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
+            echo "ERROR: app Gradle file not found"
+            find "$PROJECT_DIR" -maxdepth 4 -type f | head -200
+            exit 1
+          fi
+
+          echo "Project configuration OK"
+
       - name: Build debug APK
         run: |
-          gradle --no-daemon -p "$PROJECT_DIR" clean assembleDebug
+          gradle --no-daemon \
+            -p "$PROJECT_DIR" \
+            clean assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: APK was not generated"
+            find "$PROJECT_DIR/app/build/outputs" -type f || true
+            exit 1
+          fi
+
+          ls -lh "$APK_PATH"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -79,4 +118,5 @@ jobs:
           name: Atmosphere-Weather-debug-apk
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
           
