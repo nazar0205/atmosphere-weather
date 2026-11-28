@@ -19,21 +19,29 @@ jobs:
         run: |
           mkdir -p extracted
 
-          if [ -f "Atmosphere-Weather-GitHub-Phone-Upload.zip" ]; then
+          if [ -f "Atmosphere-Weather-GitHub-Phone-Upload-fixed.zip" ]; then
+            unzip -q Atmosphere-Weather-GitHub-Phone-Upload-fixed.zip -d extracted/package
+            unzip -q extracted/package/Atmosphere-Weather-v5.1-fixed.zip -d extracted/project
+            PROJECT_DIR="extracted/project/WeatherApp"
+
+          elif [ -f "Atmosphere-Weather-GitHub-Phone-Upload.zip" ]; then
             unzip -q Atmosphere-Weather-GitHub-Phone-Upload.zip -d extracted/package
             unzip -q extracted/package/Atmosphere-Weather-v5.1.zip -d extracted/project
             PROJECT_DIR="extracted/project/WeatherApp"
+
           elif [ -f "Atmosphere-Weather-v5.1.zip" ]; then
             unzip -q Atmosphere-Weather-v5.1.zip -d extracted/project
             PROJECT_DIR="extracted/project/WeatherApp"
+
           else
             echo "ERROR: Project ZIP not found"
+            ls -lah
             exit 1
           fi
 
           if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
             echo "ERROR: Gradle project not found at $PROJECT_DIR"
-            find extracted -maxdepth 4 -name settings.gradle.kts
+            find extracted -maxdepth 5 -name settings.gradle.kts
             exit 1
           fi
 
