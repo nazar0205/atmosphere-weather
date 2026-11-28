@@ -17,13 +17,26 @@ jobs:
 
       - name: Prepare project
         run: |
-          if [ -f "Atmosphere-Weather-v5.1.zip" ] && [ ! -f "settings.gradle.kts" ]; then
-            mkdir extracted
-            unzip -q Atmosphere-Weather-v5.1.zip -d extracted
-            PROJECT_DIR="extracted/WeatherApp"
+          mkdir -p extracted
+
+          if [ -f "Atmosphere-Weather-GitHub-Phone-Upload.zip" ]; then
+            unzip -q Atmosphere-Weather-GitHub-Phone-Upload.zip -d extracted/package
+            unzip -q extracted/package/Atmosphere-Weather-v5.1.zip -d extracted/project
+            PROJECT_DIR="extracted/project/WeatherApp"
+          elif [ -f "Atmosphere-Weather-v5.1.zip" ]; then
+            unzip -q Atmosphere-Weather-v5.1.zip -d extracted/project
+            PROJECT_DIR="extracted/project/WeatherApp"
           else
-            PROJECT_DIR="."
+            echo "ERROR: Project ZIP not found"
+            exit 1
           fi
+
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: Gradle project not found at $PROJECT_DIR"
+            find extracted -maxdepth 4 -name settings.gradle.kts
+            exit 1
+          fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
